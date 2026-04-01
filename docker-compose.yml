@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: linkshort
+      POSTGRES_PASSWORD: linkshort
+      POSTGRES_DB: linkshort
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkshort -d linkshort"]
+      interval: 3s
+      timeout: 5s
+      retries: 15
+
+  bot:
+    build: .
+    command: python -m bot.main
+    env_file:
+      - .env
+    environment:
+      DB_URL: postgresql://linkshort:linkshort@postgres:5432/linkshort
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - bot_logs:/app/logs
+
+  redirect:
+    build: .
+    command: uvicorn redirect.main:app --host 0.0.0.0 --port 80
+    ports:
+      - "80:80"
+    env_file:
+      - .env
+    environment:
+      DB_URL: postgresql://linkshort:linkshort@postgres:5432/linkshort
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    volumes:
+      - redirect_logs:/app/logs
+
+volumes:
+  pgdata:
+  bot_logs:
+  redirect_logs:
