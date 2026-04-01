@@ -33,7 +33,19 @@ def _normalize_db_url(url: str) -> str:
     return urlunparse(parsed._replace(query=query))
 
 
-DATABASE_URL = _normalize_db_url(os.environ["DB_URL"])
+def _raw_db_url() -> str:
+    """Railway Postgres обычно даёт DATABASE_URL; локально в .env — DB_URL."""
+    url = os.environ.get("DB_URL") or os.environ.get("DATABASE_URL")
+    if not url:
+        raise ValueError(
+            "Задайте переменную окружения DB_URL или DATABASE_URL "
+            "(в Railway: добавьте переменную или подключите сервис Postgres — "
+            "там появится DATABASE_URL)."
+        )
+    return url
+
+
+DATABASE_URL = _normalize_db_url(_raw_db_url())
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
